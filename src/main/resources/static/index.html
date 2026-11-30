@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SyncWave - Java Real-Time Chat with Conflict Detection Engine</title>
+  <meta name="description" content="B.Tech IT Mini Project: Real-Time Multi-User Chat with Distributed Conflict Detection, STOMP WebSockets, Java 17, Spring Boot, and MySQL JDBC.">
+
+  <!-- Favicon SVG -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%233b82f6'><path d='M12 2C6.48 2 2 6.48 2 12c0 1.82.49 3.53 1.34 5L2 22l5.22-1.31C8.63 21.49 10.26 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2zm1 14h-2v-2h2v2zm0-4h-2V7h2v5z'/></svg>">
+
+  <!-- Core Stylesheets -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/chat.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+
+  <!-- SockJS and STOMP Client CDNs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header class="navbar">
+    <div class="nav-brand" data-view-target="home">
+      <div class="brand-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          <path d="M12 7v6"></path>
+          <path d="M9 10h6"></path>
+        </svg>
+      </div>
+      <div class="brand-title">
+        <span>SyncWave</span>
+        <span>Conflict Detection Chat</span>
+      </div>
+    </div>
+
+    <nav>
+      <ul class="nav-links">
+        <li><button class="nav-link" data-view-target="home">Home</button></li>
+        <li><button class="nav-link" data-view-target="chat">Live Chat</button></li>
+        <li><button class="nav-link" data-view-target="conflict">Conflict Center</button></li>
+        <li><button class="nav-link" data-view-target="dashboard">Analytics</button></li>
+        <li><button class="nav-link" data-view-target="about">Viva & Docs</button></li>
+      </ul>
+    </nav>
+
+    <div class="nav-actions">
+      <!-- Active Online Counter Pill -->
+      <span class="badge badge-success" id="active-online-counter" style="display:none;">1 Online</span>
+
+      <!-- Theme Switcher -->
+      <button class="btn btn-secondary btn-icon" id="theme-toggle-btn" title="Toggle Dark/Light Mode">
+        <span id="theme-icon">☀️</span>
+      </button>
+
+      <!-- Authenticated User Profile Pill -->
+      <div class="nav-user-pill" id="nav-user-pill" style="display: none;" title="Edit Profile">
+        <img id="nav-user-avatar" class="nav-user-avatar" src="https://api.dicebear.com/7.x/bottts/svg?seed=Alice" alt="User">
+        <span id="nav-user-name" class="nav-user-name">Alice</span>
+      </div>
+
+      <!-- Auth Action Buttons -->
+      <button class="btn btn-primary btn-sm" id="nav-auth-link" data-view-target="auth">Sign In</button>
+      <button class="btn btn-outline-danger btn-sm" id="btn-logout" style="display: none;">Sign Out</button>
+    </div>
+  </header>
+
+  <!-- Main View Container -->
+  <main class="main-content">
+
+    <!-- =======================================================================
+         VIEW 1: HOME / LANDING PAGE
+         ======================================================================= -->
+    <section class="app-view active" id="view-home">
+      <div class="hero-section">
+        <div class="hero-pill">
+          <span>🎓 B.Tech Information Technology Mini Project</span>
+          <span>•</span>
+          <span>Java 17 + Spring Boot + MySQL JDBC</span>
+        </div>
+        <h1 class="hero-title">
+          Real-Time Multi-User Chat with <br>
+          <span class="gradient-text">Automated Conflict Detection</span>
+        </h1>
+        <p class="hero-description">
+          A full-stack distributed messaging web application engineered with optimistic concurrency versioning,
+          sliding-window idempotency deduplication, out-of-order sequence tracking, and duplicate session collision protection.
+        </p>
+
+        <div class="hero-actions">
+          <button class="btn btn-primary" data-view-target="chat" style="padding:0.75rem 1.6rem;font-size:1rem;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+            Launch WhatsApp Chat UI
+          </button>
+          <button class="btn btn-secondary" data-view-target="conflict" style="padding:0.75rem 1.6rem;font-size:1rem;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            Conflict Detection Center
+          </button>
+          <button class="btn btn-secondary" data-view-target="about" style="padding:0.75rem 1.6rem;font-size:1rem;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            Academic Viva Guide
+          </button>
+        </div>
+      </div>
+
+      <!-- Features Showcase Grid -->
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          </div>
+          <h3 class="feature-title">Simultaneous Edit Detection</h3>
+          <p class="feature-text">
+            Prevents lost updates via optimistic concurrency versioning. If two participants edit the same message concurrently, the engine detects the version collision, alerts the user, and presents side-by-side resolution.
+          </p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-wrapper" style="background:rgba(245, 158, 11, 0.15);color:#f59e0b;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
+          </div>
+          <h3 class="feature-title">Duplicate Message Suppression</h3>
+          <p class="feature-text">
+            Implements idempotency keys and a sliding-window MD5 payload hash cache to filter out network retry storms and rapid accidental double clicks within 3000ms.
+          </p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-wrapper" style="background:rgba(139, 92, 246, 0.15);color:#8b5cf6;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+          </div>
+          <h3 class="feature-title">Out-of-Order Sequence Tracking</h3>
+          <p class="feature-text">
+            Assigns monotonic client and server sequence numbers per conversational stream to detect packet gaps, transit anomalies, and network jitter before messages are committed.
+          </p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-wrapper" style="background:rgba(16, 185, 129, 0.15);color:#10b981;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          </div>
+          <h3 class="feature-title">Session Collision Detection</h3>
+          <p class="feature-text">
+            Monitors active login sessions in MySQL <code>user_sessions</code>. If an account is logged in simultaneously from another workstation or device, an instant security collision is flagged.
+          </p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-wrapper" style="background:rgba(6, 182, 212, 0.15);color:#06b6d4;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          </div>
+          <h3 class="feature-title">WhatsApp-Inspired Interface</h3>
+          <p class="feature-text">
+            Equipped with modern responsive layout, dark and light modes, message delivery ticks, group rooms, direct private chats, typing indicators, and message history search.
+          </p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-wrapper" style="background:rgba(236, 72, 153, 0.15);color:#ec4899;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          </div>
+          <h3 class="feature-title">Simulation Lab for Evaluation</h3>
+          <p class="feature-text">
+            Designed specifically for project review and viva examination! Test all four conflict scenarios with dedicated interactive buttons and inspect live database audit logs in real time.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         VIEW 2: AUTHENTICATION (LOGIN & REGISTRATION)
+         ======================================================================= -->
+    <section class="app-view" id="view-auth">
+      <div class="auth-container">
+        <div class="auth-card">
+          <div class="auth-tabs">
+            <button class="auth-tab active" data-mode="login">Sign In</button>
+            <button class="auth-tab" data-mode="register">Register New Account</button>
+          </div>
+
+          <!-- Login Form Container -->
+          <div id="login-form-container">
+            <form id="login-form">
+              <div class="form-group">
+                <label class="form-label" for="login-username">Username</label>
+                <input type="text" id="login-username" class="form-control" placeholder="Enter username (e.g. alice)" required autofocus>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="login-password">Password</label>
+                <input type="password" id="login-password" class="form-control" placeholder="Enter password (e.g. password123)" required>
+              </div>
+              <button type="submit" class="btn btn-primary" style="width:100%;margin-top:0.5rem;">Sign In to SyncWave</button>
+            </form>
+
+            <!-- 1-Click Demo Logins for Quick Viva Evaluation -->
+            <div class="demo-account-pills">
+              <p>⚡ Quick Demo Accounts (1-Click Viva Login):</p>
+              <div class="demo-btn-group">
+                <button type="button" class="demo-btn" data-user="alice">
+                  <span>👩‍💻</span> Alice
+                </button>
+                <button type="button" class="demo-btn" data-user="bob">
+                  <span>👨‍💻</span> Bob
+                </button>
+                <button type="button" class="demo-btn" data-user="charlie">
+                  <span>🧑‍💻</span> Charlie
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Register Form Container -->
+          <div id="register-form-container" style="display: none;">
+            <form id="register-form">
+              <div class="form-group">
+                <label class="form-label" for="reg-username">Username</label>
+                <input type="text" id="reg-username" class="form-control" placeholder="Choose a username" required minlength="3">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="reg-display-name">Full Name / Display Name</label>
+                <input type="text" id="reg-display-name" class="form-control" placeholder="e.g. John Doe" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="reg-email">Email Address</label>
+                <input type="email" id="reg-email" class="form-control" placeholder="student@college.edu" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="reg-password">Password</label>
+                <input type="password" id="reg-password" class="form-control" placeholder="At least 6 characters" required minlength="6">
+              </div>
+              <button type="submit" class="btn btn-primary" style="width:100%;margin-top:0.5rem;">Create Account</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         VIEW 3: WHATSAPP-INSPIRED LIVE CHAT APPLICATION
+         ======================================================================= -->
+    <section class="app-view" id="view-chat">
+      <div class="chat-app-wrapper">
+
+        <!-- 1. Left Sidebar -->
+        <aside class="chat-sidebar">
+          <div class="sidebar-header">
+            <div class="sidebar-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+              <span>Conversations</span>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-new-room" title="Create New Chat Room">+ New Room</button>
+          </div>
+
+          <!-- Search Conversations Input -->
+          <div class="sidebar-search-box">
+            <div class="search-input-wrapper">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="text" id="chat-search-input" class="search-input" placeholder="Search chats, contacts or rooms...">
+            </div>
+          </div>
+
+          <!-- Sidebar Tabs: Direct Chats, Rooms, Users -->
+          <div class="sidebar-nav-tabs">
+            <button class="sidebar-tab-btn active" data-tab="chats">
+              <span>Direct</span>
+            </button>
+            <button class="sidebar-tab-btn" data-tab="rooms">
+              <span>Rooms</span>
+            </button>
+            <button class="sidebar-tab-btn" data-tab="users">
+              <span>All Users</span>
+            </button>
+          </div>
+
+          <!-- Dynamic Chat List -->
+          <div class="chat-list-container" id="chat-items-list">
+            <!-- Dynamically populated by Chat.renderSidebarList() -->
+          </div>
+        </aside>
+
+        <!-- 2. Central Chat Main Area -->
+        <div class="chat-main-area">
+
+          <!-- Empty View (Before selecting a chat) -->
+          <div class="chat-empty-state" id="chat-empty-view" style="display: flex;">
+            <div class="chat-empty-icon">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+            </div>
+            <h3>Select a Conversation to Start Chatting</h3>
+            <p style="margin-top:0.5rem;max-width:380px;">
+              Choose a contact or room from the sidebar. Real-time messaging, optimistic concurrency, and conflict detection are active.
+            </p>
+          </div>
+
+          <!-- Active Chat Window Panel (Hidden until target selected) -->
+          <div id="chat-active-panel" style="display: none; flex-direction: column; height: 100%;">
+
+            <!-- Header -->
+            <div class="chat-window-header">
+              <div class="chat-header-user-info">
+                <img id="chat-window-avatar" class="chat-header-avatar" src="" alt="Chat Avatar">
+                <div class="chat-header-details">
+                  <span id="chat-window-name" class="chat-header-name">General Discussion</span>
+                  <span id="chat-window-status" class="chat-header-status">
+                    <span id="chat-status-text">Room Channel</span>
+                    <span id="chat-typing-indicator" class="typing-indicator-text"></span>
+                  </span>
+                </div>
+              </div>
+
+              <div class="chat-header-actions">
+                <button class="btn btn-secondary btn-icon" id="chat-search-trigger" title="Search in conversation">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                </button>
+                <button class="btn btn-secondary btn-icon" id="chat-drawer-toggle" title="Toggle Conflict Simulation Lab">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Messages Stream -->
+            <div class="chat-messages-container" id="chat-messages-stream">
+              <!-- Dynamically populated with message bubbles -->
+            </div>
+
+            <!-- Bottom Input Bar -->
+            <div class="chat-input-bar">
+              <div class="chat-textarea-container">
+                <textarea id="chat-input-textarea" class="chat-textarea" rows="1" placeholder="Type a message (Press Enter to send, Shift+Enter for new line)..."></textarea>
+                <!-- Live Client Sequence Counter Pill -->
+                <span class="sequence-pill" id="client-seq-badge" title="Monotonic Client Sequence Counter">Seq #1</span>
+              </div>
+              <button class="send-btn" id="chat-send-btn" title="Send Message">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+              </button>
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- 3. Right Sliding Info / Simulation Drawer -->
+        <aside class="chat-drawer" id="chat-drawer">
+          <div class="drawer-header">
+            <span style="font-weight:700;display:flex;align-items:center;gap:0.4rem;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+              Conflict Test Lab
+            </span>
+            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('chat-drawer').classList.add('collapsed')">✕</button>
+          </div>
+          <div class="drawer-body">
+            <div>
+              <div class="drawer-section-title">Viva Demonstration Triggers</div>
+              <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:0.85rem;line-height:1.4;">
+                Click any trigger below to simulate concurrency conflicts against the backend engine in real time:
+              </p>
+              <div class="sim-button-group">
+                <button type="button" class="sim-btn" data-sim-type="edit">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                  <div>
+                    <div>Simultaneous Edit</div>
+                    <span style="font-size:0.7rem;color:var(--text-dim);font-weight:normal;">Triggers optimistic lock breach</span>
+                  </div>
+                </button>
+
+                <button type="button" class="sim-btn" data-sim-type="duplicate">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                  <div>
+                    <div>Duplicate Message</div>
+                    <span style="font-size:0.7rem;color:var(--text-dim);font-weight:normal;">Rapid sliding-window collision</span>
+                  </div>
+                </button>
+
+                <button type="button" class="sim-btn" data-sim-type="sequence">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                  <div>
+                    <div>Out-Of-Order Packet</div>
+                    <span style="font-size:0.7rem;color:var(--text-dim);font-weight:normal;">Submits Seq #99 ahead of order</span>
+                  </div>
+                </button>
+
+                <button type="button" class="sim-btn" data-sim-type="session">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                  <div>
+                    <div>Concurrent Session</div>
+                    <span style="font-size:0.7rem;color:var(--text-dim);font-weight:normal;">Simulates dual login collision</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <div style="border-top:1px solid var(--border-color);padding-top:1rem;">
+              <div class="drawer-section-title">Conversation Details</div>
+              <p style="font-size:0.8rem;color:var(--text-muted);line-height:1.5;">
+                Every message in this view carries a monotonic <code>version</code>, client sequence counter, and server monotonic sequence counter.
+              </p>
+            </div>
+          </div>
+        </aside>
+
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         VIEW 4: CONFLICT DETECTION CENTER & AUDIT LOGS
+         ======================================================================= -->
+    <section class="app-view" id="view-conflict">
+      <div class="dashboard-container">
+        <div class="dashboard-header">
+          <div class="dashboard-title-group">
+            <h1>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+              Conflict Detection Center
+            </h1>
+            <p>Real-time telemetry, concurrency conflict monitoring, and persistent audit logs</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btn-refresh-dashboard">🔄 Sync Telemetry</button>
+        </div>
+
+        <!-- KPI Grid -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-label">Total Detected</span>
+              <div class="kpi-icon red">⚡</div>
+            </div>
+            <div class="kpi-value" id="kpi-total-conflicts">0</div>
+            <div class="kpi-subtext">Cumulative conflicts trapped</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-label">Resolved / Suppressed</span>
+              <div class="kpi-icon green">✓</div>
+            </div>
+            <div class="kpi-value" id="kpi-resolved-conflicts">0</div>
+            <div class="kpi-subtext">Handled by user or engine</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-label">Resolution Rate</span>
+              <div class="kpi-icon blue">%</div>
+            </div>
+            <div class="kpi-value" id="kpi-resolution-rate">100%</div>
+            <div class="kpi-subtext">Safe concurrency ratio</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-label">Total Messages</span>
+              <div class="kpi-icon purple">✉</div>
+            </div>
+            <div class="kpi-value" id="kpi-total-messages">0</div>
+            <div class="kpi-subtext">Sequenced & persisted in DB</div>
+          </div>
+        </div>
+
+        <!-- Interactive Simulation Lab Banner -->
+        <div class="simulation-lab-banner">
+          <div class="sim-lab-header">
+            <span style="font-size:1.5rem;">🧪</span>
+            <div>
+              <h3>Interactive Conflict Simulation Suite</h3>
+              <p style="font-size:0.85rem;color:var(--text-muted);">Trigger live conflict conditions directly during project presentation and viva examination:</p>
+            </div>
+          </div>
+          <div class="sim-buttons-horizontal">
+            <button class="btn btn-secondary btn-sm" data-sim-type="edit">⚡ Test Simultaneous Edit</button>
+            <button class="btn btn-secondary btn-sm" data-sim-type="duplicate">⚡ Test Duplicate Suppression</button>
+            <button class="btn btn-secondary btn-sm" data-sim-type="sequence">⚡ Test Out-of-Order Packet</button>
+            <button class="btn btn-secondary btn-sm" data-sim-type="session">⚡ Test Concurrent Session</button>
+          </div>
+        </div>
+
+        <!-- 2-Column Section: Donut Chart + Recent Telemetry -->
+        <div class="analytics-grid">
+          <div class="analytics-card">
+            <div class="analytics-card-title">
+              <span>Conflict Breakdown by Type</span>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="conflict-donut-chart" width="180" height="180"></canvas>
+              <div class="chart-legend" id="chart-legend-items">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-card-title">
+              <span>Recent Message Stream</span>
+            </div>
+            <div id="recent-activity-list" style="overflow-y:auto;max-height:220px;">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Persistent Conflict Audit Log Table -->
+        <div class="table-card">
+          <div class="table-header-bar">
+            <h3 style="font-size:1.1rem;font-weight:700;">Database Conflict Audit Log (MySQL <code>conflict_logs</code>)</h3>
+            <select id="conflict-filter-type" class="form-control" style="width:auto;padding:0.4rem 0.8rem;font-size:0.85rem;">
+              <option value="ALL">All Conflict Types</option>
+              <option value="SIMULTANEOUS_EDIT">Simultaneous Edit</option>
+              <option value="DUPLICATE_MESSAGE">Duplicate Message</option>
+              <option value="OUT_OF_ORDER_PACKET">Out-of-Order Packet</option>
+              <option value="DUPLICATE_LOGIN_SESSION">Session Collision</option>
+              <option value="SIMULTANEOUS_DELETE">Simultaneous Delete</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table class="custom-table">
+              <thead>
+                <tr>
+                  <th>UUID</th>
+                  <th>Conflict Type</th>
+                  <th>User</th>
+                  <th>Telemetry Details</th>
+                  <th>Status</th>
+                  <th>Timestamp</th>
+                </tr>
+              </thead>
+              <tbody id="conflict-table-body">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         VIEW 5: DASHBOARD & METRICS
+         ======================================================================= -->
+    <section class="app-view" id="view-dashboard">
+      <div class="dashboard-container">
+        <div class="dashboard-header">
+          <div class="dashboard-title-group">
+            <h1>Executive System Dashboard</h1>
+            <p>Application health, database statistics, and real-time connectivity telemetry</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-header"><span class="kpi-label">Total Registered Users</span><div class="kpi-icon blue">👥</div></div>
+            <div class="kpi-value" id="kpi-total-users">0</div>
+            <div class="kpi-subtext">Persisted in MySQL users table</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-header"><span class="kpi-label">Active / Online Users</span><div class="kpi-icon green">🟢</div></div>
+            <div class="kpi-value" id="kpi-active-users">0</div>
+            <div class="kpi-subtext">Active WebSocket STOMP sessions</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-header"><span class="kpi-label">Total Messages</span><div class="kpi-icon purple">💬</div></div>
+            <div class="kpi-value" id="kpi-total-messages">0</div>
+            <div class="kpi-subtext">Full message history audit</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-header"><span class="kpi-label">Conflicts Trapped</span><div class="kpi-icon orange">⚡</div></div>
+            <div class="kpi-value" id="kpi-total-conflicts">0</div>
+            <div class="kpi-subtext">Protected from concurrency loss</div>
+          </div>
+        </div>
+
+        <div class="feature-card" style="margin-top:1rem;">
+          <h3 style="margin-bottom:0.75rem;">Technology Stack & Architecture</h3>
+          <p style="color:var(--text-muted);font-size:0.92rem;line-height:1.6;">
+            <strong>Backend:</strong> Java 17, Spring Boot 3.2.4 (Spring MVC, Spring WebSocket, Spring Messaging STOMP)<br>
+            <strong>Database Connectivity:</strong> Pure JDBC / Spring JdbcTemplate with prepared statements & transactions<br>
+            <strong>Database:</strong> MySQL (with zero-configuration compatibility fallback)<br>
+            <strong>Real-Time Protocol:</strong> WebSocket with SockJS fallback and STOMP subprotocol<br>
+            <strong>Frontend:</strong> Responsive HTML5, CSS3 Variables, Vanilla ES6 JavaScript (Zero heavy external frameworks)
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         VIEW 6: ABOUT PROJECT / VIVA VOCE & ACADEMIC PRESENTATION GUIDE
+         ======================================================================= -->
+    <section class="app-view" id="view-about">
+      <div class="docs-container">
+        <div class="doc-section">
+          <h2>🎓 Academic Mini Project Overview</h2>
+          <p>
+            <strong>Title:</strong> Java Real-Time Chat Application with Conflict Detection<br>
+            <strong>Degree & Stream:</strong> B.Tech - Information Technology<br>
+            <strong>Core Domain:</strong> Distributed Systems, Concurrency Control, and Real-Time Web Communications
+          </p>
+          <p style="margin-top:0.75rem;">
+            <strong>Problem Statement:</strong> Traditional real-time chat applications frequently experience race conditions, duplicate packet submissions due to network retries, lost updates during simultaneous edits, and out-of-order deliveries. This project implements a comprehensive server-side <em>Conflict Detection Engine</em> that guarantees consistency across multi-user conversations.
+          </p>
+        </div>
+
+        <div class="doc-section">
+          <h2>⚡ Conflict Detection Algorithms Formulation</h2>
+          
+          <h3 style="font-size:1.05rem;font-weight:700;margin:1rem 0 0.4rem;color:#60a5fa;">1. Simultaneous Edit Conflict (Optimistic Concurrency Control)</h3>
+          <p>Each message is assigned a monotonic version integer <code>V</code>. When client submits an edit, it supplies <code>baseVersion</code>:</p>
+          <div class="code-block">
+UPDATE messages 
+SET content = ?, version = version + 1, status = 'EDITED' 
+WHERE id = ? AND version = baseVersion AND is_deleted = FALSE;
+          </div>
+          <p>If the rows updated equals 0, a concurrent update has occurred. The server rejects the edit with HTTP 409 Conflict and alerts all parties.</p>
+
+          <h3 style="font-size:1.05rem;font-weight:700;margin:1.25rem 0 0.4rem;color:#fbbf24;">2. Sliding-Window Duplicate Message Detection</h3>
+          <p>Calculates an MD5 fingerprint <code>H = MD5(sender_id + ":" + target + ":" + content)</code>. If identical hash arrives within a 3000ms sliding window or duplicate client UUID is re-sent, it is suppressed to prevent spam.</p>
+
+          <h3 style="font-size:1.05rem;font-weight:700;margin:1.25rem 0 0.4rem;color:#a855f7;">3. Out-of-Order Packet Analysis</h3>
+          <p>Every conversation maintains a client sequence number <code>Seq_client</code> and expected sequence <code>Seq_expected</code>. If <code>Seq_client > Seq_expected</code>, packet loss or packet inversion is detected and flagged in the audit log.</p>
+
+          <h3 style="font-size:1.05rem;font-weight:700;margin:1.25rem 0 0.4rem;color:#34d399;">4. Concurrent Login Session Invalidation</h3>
+          <p>Session tokens are mapped in MySQL <code>user_sessions</code>. A secondary login from another IP/browser invalidates previous sessions and dispatches a security warning.</p>
+        </div>
+
+        <div class="doc-section">
+          <h2>📊 Database Schema Architecture (MySQL)</h2>
+          <ul>
+            <li><strong>users:</strong> User credentials, SHA-256 password hash + salt, status, avatar URL.</li>
+            <li><strong>chat_rooms:</strong> Group channels (e.g. #general, #tech-talk) and privacy flags.</li>
+            <li><strong>room_members:</strong> Room memberships with roles (ADMIN, MEMBER).</li>
+            <li><strong>messages:</strong> Message content, optimistic version number, client/server sequence numbers, delivery status.</li>
+            <li><strong>user_sessions:</strong> Active session tokens, client device info, IP addresses, heartbeats.</li>
+            <li><strong>conflict_logs:</strong> Persistent audit trail for detected, rejected, and resolved conflicts.</li>
+          </ul>
+        </div>
+
+        <div class="doc-section">
+          <h2>🎯 Step-by-Step Viva / Evaluation Demonstration Script</h2>
+          <ol style="padding-left:1.5rem;line-height:1.8;color:var(--text-muted);font-size:0.92rem;">
+            <li><strong>Step 1 (Login):</strong> Go to the Sign In page, click <em>Alice</em> to log in instantly. Note the online badge and user pill.</li>
+            <li><strong>Step 2 (Multi-User Chat):</strong> Open a secondary incognito window or browser tab, navigate to <code>http://localhost:8080</code>, and log in as <em>Bob</em>.</li>
+            <li><strong>Step 3 (Real-Time Messaging):</strong> Send a message from Bob in `#General Discussion`. Watch it appear in Alice's tab instantaneously over WebSocket STOMP without refreshing!</li>
+            <li><strong>Step 4 (Simultaneous Edit Collision):</strong> As Bob, click the options button on a message and choose Edit. In the Simulation Lab drawer or Conflict Center, click <em>Test Simultaneous Edit</em>. Watch the Conflict Alert toast appear and the Side-by-Side Resolution Modal open!</li>
+            <li><strong>Step 5 (Duplicate Message Suppression):</strong> Click <em>Test Duplicate Suppression</em> in the drawer. Watch the system suppress the burst and record it in the audit log.</li>
+            <li><strong>Step 6 (Out-of-Order Sequence):</strong> Click <em>Test Out-Of-Order Packet</em>. Watch the sequence counter anomaly log in the Conflict Center table.</li>
+            <li><strong>Step 7 (Audit Logs & Charts):</strong> Navigate to the <em>Conflict Center</em> tab to demonstrate the Donut Chart and persistent MySQL <code>conflict_logs</code> table to the professor!</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =========================================================================
+       MODALS
+       ========================================================================= -->
+
+  <!-- 1. Conflict Resolution Side-by-Side Modal -->
+  <div class="modal-overlay" id="conflict-resolution-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title" style="color:var(--conflict-danger);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+          <span id="modal-conflict-type">Simultaneous Edit Collision Detected</span>
+        </div>
+        <button class="btn btn-secondary btn-icon btn-sm modal-close-trigger">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="modal-conflict-desc" style="color:var(--text-muted);font-size:0.9rem;margin-bottom:1rem;">
+          Another participant concurrently updated this message while you were editing. Review both versions below:
+        </p>
+
+        <div class="diff-container">
+          <div class="diff-box client">
+            <div class="diff-header">
+              <span>Your Draft</span>
+              <span id="modal-client-version" class="version-pill">v1</span>
+            </div>
+            <div class="diff-text" id="modal-client-text"></div>
+          </div>
+
+          <div class="diff-box server">
+            <div class="diff-header">
+              <span>Latest Server Version</span>
+              <span id="modal-server-version" class="version-pill">v2</span>
+            </div>
+            <div class="diff-text" id="modal-server-text"></div>
+          </div>
+        </div>
+
+        <p style="font-size:0.82rem;color:var(--text-dim);">
+          Choose an action: You can force overwrite the server version with your draft, or discard your draft and accept the latest concurrent update.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" id="btn-resolve-cancel">Cancel</button>
+        <button class="btn btn-secondary btn-sm" id="btn-resolve-accept">Accept Server Version</button>
+        <button class="btn btn-primary btn-sm" id="btn-resolve-overwrite">Force Overwrite With My Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Create Room Modal -->
+  <div class="modal-overlay" id="create-room-modal">
+    <div class="modal-content" style="max-width:480px;">
+      <div class="modal-header">
+        <div class="modal-title">Create New Chat Room</div>
+        <button class="btn btn-secondary btn-icon btn-sm modal-close-trigger">✕</button>
+      </div>
+      <form id="create-room-form">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="room-name">Room Name</label>
+            <input type="text" id="room-name" class="form-control" placeholder="e.g. Project Discussion" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="room-description">Description</label>
+            <input type="text" id="room-description" class="form-control" placeholder="Brief topic summary">
+          </div>
+          <div class="form-group" style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0;">
+            <input type="checkbox" id="room-is-private" style="width:18px;height:18px;">
+            <label for="room-is-private" style="font-size:0.88rem;cursor:pointer;">Private Room (Invitation only)</label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm modal-close-trigger">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Create Room</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. User Profile Modal -->
+  <div class="modal-overlay" id="user-profile-modal">
+    <div class="modal-content" style="max-width:480px;">
+      <div class="modal-header">
+        <div class="modal-title">User Profile Settings</div>
+        <button class="btn btn-secondary btn-icon btn-sm modal-close-trigger">✕</button>
+      </div>
+      <form id="profile-form">
+        <div class="modal-body">
+          <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;">
+            <img id="profile-avatar-preview" src="" style="width:64px;height:64px;border-radius:50%;background:var(--bg-surface-hover);" alt="Avatar">
+            <div>
+              <div style="font-weight:700;">Avatar Style</div>
+              <button type="button" class="btn btn-secondary btn-sm" style="margin-top:0.4rem;" onclick="document.getElementById('profile-avatar-preview').src='https://api.dicebear.com/7.x/bottts/svg?seed='+Math.random()">Roll Random Avatar</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="profile-display-name">Display Name</label>
+            <input type="text" id="profile-display-name" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="profile-bio">Bio Status Message</label>
+            <input type="text" id="profile-bio" class="form-control" placeholder="What are you working on?">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="profile-status">Presence Status</label>
+            <select id="profile-status" class="form-control">
+              <option value="ONLINE">🟢 Available / Online</option>
+              <option value="AWAY">🟡 Away</option>
+              <option value="BUSY">🔴 Busy / Do Not Disturb</option>
+              <option value="OFFLINE">⚪ Offline</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm modal-close-trigger">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Save Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Global Toast Notifications Container -->
+  <div id="toast-container"></div>
+
+  <!-- Core JavaScript Modules -->
+  <script src="js/api.js"></script>
+  <script src="js/websocket.js"></script>
+  <script src="js/conflict-engine.js"></script>
+  <script src="js/chat.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

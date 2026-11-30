@@ -1,0 +1,22 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Spring Boot - ChatApplication",
+            "request": "launch",
+            "mainClass": "com.college.chat.ChatApplication",
+            "projectName": "chat-conflict-detection",
+            "args": "",
+            "env": {
+                "SPRING_PROFILES_ACTIVE": "default"
+            }
+        },
+        {
+            "type": "node-terminal",
+            "name": "Run with Maven (Terminal)",
+            "request": "launch",
+            "command": "mvn spring-boot:run"
+        }
+    ]
+}
